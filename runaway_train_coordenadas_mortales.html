@@ -1,0 +1,651 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Runaway Train: Coordenadas Mortales</title>
+  <style>
+    :root {
+      --bg-dark: #050509;
+      --grid-line: #802020;
+      --accent: #ff3b3b;
+      --safe: #00d0ff;
+      --gas: #ff5555;
+      --text-main: #f4f4f4;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #1a1b24 0, #050509 45%, #000 100%);
+      color: var(--text-main);
+    }
+
+    .game-wrapper {
+      max-width: 1100px;
+      width: 100%;
+      padding: 16px;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 1.6rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--accent);
+      text-shadow: 0 0 10px rgba(255, 59, 59, 0.7);
+    }
+
+    .subtitle {
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      opacity: 0.8;
+    }
+
+    .game-layout {
+      display: grid;
+      grid-template-columns: 2fr 1.1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .game-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .board-container {
+      background: linear-gradient(135deg, rgba(255, 59, 59, 0.08), rgba(0, 208, 255, 0.06));
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.6);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .board-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+    }
+
+    .board-header span {
+      opacity: 0.9;
+    }
+
+    .legend {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      font-size: 0.8rem;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .legend-dot.start { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+    .legend-dot.goal { background: #ffd447; box-shadow: 0 0 6px #ffd447; }
+    .legend-dot.gas { background: var(--gas); box-shadow: 0 0 6px var(--gas); }
+    .legend-dot.safe { background: var(--safe); box-shadow: 0 0 6px var(--safe); }
+
+    .board {
+      margin-top: 8px;
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      grid-template-rows: repeat(10, 1fr);
+      border-radius: 12px;
+      overflow: hidden;
+      background:
+        linear-gradient(to right, rgba(128,32,32,0.5) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(128,32,32,0.5) 1px, transparent 1px),
+        radial-gradient(circle at top, rgba(255,59,59,0.25), transparent 60%);
+      background-size: calc(100%/10) calc(100%/10), calc(100%/10) calc(100%/10), 100% 100%;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .cell {
+      position: relative;
+      cursor: pointer;
+      transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+    }
+
+    .cell::before {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      border-radius: 4px;
+      background: radial-gradient(circle at center, rgba(255,255,255,0.04), transparent 60%);
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .cell:hover::before {
+      opacity: 1;
+    }
+
+    .cell:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 8px rgba(0,0,0,0.5);
+    }
+
+    .coord-label {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 0.6rem;
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    .marker {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      font-size: 1.1rem;
+      filter: drop-shadow(0 0 6px rgba(0,0,0,0.8));
+    }
+
+    .marker.start {
+      color: var(--accent);
+      text-shadow: 0 0 8px rgba(255,59,59,0.9);
+    }
+
+    .marker.goal {
+      color: #ffd447;
+      text-shadow: 0 0 10px rgba(255,212,71,0.9);
+    }
+
+    .marker.gas {
+      color: var(--gas);
+      text-shadow: 0 0 9px rgba(255,85,85,0.95);
+    }
+
+    .marker.safe {
+      color: var(--safe);
+      text-shadow: 0 0 9px rgba(0,208,255,0.95);
+    }
+
+    .train {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+      font-size: 1.2rem;
+      transform: translateY(2px);
+      text-shadow: 0 0 9px rgba(255,255,255,0.9);
+    }
+
+    .cell.current {
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.7), 0 0 12px rgba(255,255,255,0.5);
+    }
+
+    .side-panel {
+      background: radial-gradient(circle at top, rgba(255,59,59,0.2), rgba(0,0,0,0.9));
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 0 25px rgba(0,0,0,0.7);
+      font-size: 0.9rem;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+    }
+
+    .status-label {
+      opacity: 0.7;
+    }
+
+    .status-value {
+      font-weight: 600;
+    }
+
+    .status-value.masks {
+      color: #ffd447;
+    }
+
+    .status-value.position {
+      color: var(--safe);
+    }
+
+    .input-group {
+      margin: 10px 0 6px;
+      font-size: 0.85rem;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .input-row input {
+      width: 50%;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(0,0,0,0.6);
+      color: var(--text-main);
+      font-size: 0.85rem;
+    }
+
+    .input-row input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 6px rgba(255,59,59,0.6);
+    }
+
+    .input-row button {
+      flex: 0 0 auto;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: none;
+      font-size: 0.8rem;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--accent), #ff6b6b);
+      color: #fff;
+      box-shadow: 0 0 10px rgba(255,59,59,0.7);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.1s ease;
+    }
+
+    .input-row button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 14px rgba(255,59,59,0.9);
+      filter: brightness(1.05);
+    }
+
+    .hint {
+      font-size: 0.75rem;
+      opacity: 0.7;
+      margin-bottom: 8px;
+    }
+
+    .log {
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 8px;
+      background: rgba(0,0,0,0.6);
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid rgba(255,255,255,0.12);
+      font-size: 0.8rem;
+    }
+
+    .log-entry {
+      margin-bottom: 4px;
+    }
+
+    .log-entry strong {
+      color: var(--accent);
+    }
+
+    .log::-webkit-scrollbar {
+      width: 6px;
+    }
+    .log::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.15);
+      border-radius: 999px;
+    }
+
+    .game-over {
+      color: #ff8080;
+      font-weight: 600;
+    }
+
+    .game-win {
+      color: #9dff8f;
+      font-weight: 600;
+    }
+
+    .reset-btn {
+      margin-top: 6px;
+      width: 100%;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: transparent;
+      color: var(--text-main);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.15s.ease, box-shadow 0.15s ease;
+    }
+
+    .reset-btn:hover {
+      background: rgba(255,255,255,0.06);
+      box-shadow: 0 0 10px rgba(255,255,255,0.1);
+    }
+
+    .disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper">
+    <h1>Runaway Train: Coordenadas Mortales</h1>
+    <p class="subtitle">
+      Guía el tren desde <strong>(0,0)</strong> hasta la meta evitando las trampas de gas.  
+      Solo puedes avanzar hacia la derecha, hacia arriba o en diagonal.
+    </p>
+
+    <div class="game-layout">
+      <section class="board-container">
+        <div class="board-header">
+          <span>Plano cartesiano — tamaño 10 × 10</span>
+          <div class="legend">
+            <div class="legend-item"><span class="legend-dot start"></span> Inicio / Tren</div>
+            <div class="legend-item"><span class="legend-dot goal"></span> Meta</div>
+            <div class="legend-item"><span class="legend-dot gas"></span> Gas venenoso</div>
+            <div class="legend-item"><span class="legend-dot safe"></span> Estación segura</div>
+          </div>
+        </div>
+        <div id="board" class="board"></div>
+      </section>
+
+      <aside class="side-panel">
+        <div class="status-row">
+          <div>
+            <div class="status-label">Posición actual</div>
+            <div id="position" class="status-value position">(0, 0)</div>
+          </div>
+          <div>
+            <div class="status-label">Máscaras</div>
+            <div id="masks" class="status-value masks">3</div>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <div>Introduce la siguiente coordenada (x, y):</div>
+          <div class="input-row">
+            <input id="inputX" type="number" min="0" max="9" placeholder="x (0-9)">
+            <input id="inputY" type="number" min="0" max="9" placeholder="y (0-9)">
+            <button id="moveBtn">Mover</button>
+          </div>
+        </div>
+        <div class="hint">
+          Solo se permiten movimientos de un paso: derecha (<code>+1, 0</code>),
+          arriba (<code>0, +1</code>) o diagonal (<code>+1, +1</code>).
+          También puedes hacer clic en una casilla para intentar moverte.
+        </div>
+
+        <div id="log" class="log"></div>
+        <button id="resetBtn" class="reset-btn">Reiniciar partida</button>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const GRID_SIZE = 10;
+
+    // Configuración del tablero
+    const start = { x: 0, y: 0 };
+    const goal  = { x: 9, y: 9 };
+
+    const gasTraps = [
+      { x: 2, y: 1 },
+      { x: 4, y: 3 },
+      { x: 6, y: 6 },
+      { x: 5, y: 8 },
+      { x: 8, y: 4 },
+    ];
+
+    const safeStations = [
+      { x: 1, y: 2 },
+      { x: 3, y: 1 },
+      { x: 3, y: 4 },
+      { x: 4, y: 6 },
+      { x: 5, y: 2 },
+      { x: 6, y: 3 },
+      { x: 7, y: 5 },
+      { x: 7, y: 8 },
+      { x: 8, y: 7 },
+      { x: 2, y: 5 },
+    ];
+
+    let current = { ...start };
+    let masks = 3;
+    let gameOver = false;
+
+    const boardEl   = document.getElementById("board");
+    const posEl     = document.getElementById("position");
+    const masksEl   = document.getElementById("masks");
+    const logEl     = document.getElementById("log");
+    const inputX    = document.getElementById("inputX");
+    const inputY    = document.getElementById("inputY");
+    const moveBtn   = document.getElementById("moveBtn");
+    const resetBtn  = document.getElementById("resetBtn");
+
+    function coordsKey(x, y) {
+      return x + "," + y;
+    }
+
+    const gasSet = new Set(gasTraps.map(p => coordsKey(p.x, p.y)));
+    const safeSet = new Set(safeStations.map(p => coordsKey(p.x, p.y)));
+
+    function createBoard() {
+      boardEl.innerHTML = "";
+      // Mostramos y=9 arriba y y=0 abajo
+      for (let row = GRID_SIZE - 1; row >= 0; row--) {
+        for (let col = 0; col < GRID_SIZE; col++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          cell.dataset.x = col;
+          cell.dataset.y = row;
+
+          const label = document.createElement("div");
+          label.className = "coord-label";
+          label.textContent = `(${col},${row})`;
+          cell.appendChild(label);
+
+          const key = coordsKey(col, row);
+
+          if (start.x === col && start.y === row) {
+            const marker = document.createElement("div");
+            marker.className = "marker start";
+            marker.textContent = "●";
+            cell.appendChild(marker);
+          } else if (goal.x === col && goal.y === row) {
+            const marker = document.createElement("div");
+            marker.className = "marker goal";
+            marker.textContent = "🏁";
+            cell.appendChild(marker);
+          } else if (gasSet.has(key)) {
+            const marker = document.createElement("div");
+            marker.className = "marker gas";
+            marker.textContent = "💀";
+            cell.appendChild(marker);
+          } else if (safeSet.has(key)) {
+            const marker = document.createElement("div");
+            marker.className = "marker safe";
+            marker.textContent = "🔋";
+            cell.appendChild(marker);
+          }
+
+          const trainEl = document.createElement("div");
+          trainEl.className = "train";
+          trainEl.textContent = "🚆";
+          trainEl.style.opacity = "0";
+          cell.appendChild(trainEl);
+
+          cell.addEventListener("click", onCellClick);
+
+          boardEl.appendChild(cell);
+        }
+      }
+      updateTrainPosition();
+      highlightCurrentCell();
+    }
+
+    function log(message, type = "") {
+      const entry = document.createElement("div");
+      entry.className = "log-entry";
+      if (type === "win") entry.classList.add("game-win");
+      if (type === "lose") entry.classList.add("game-over");
+      entry.innerHTML = message;
+      logEl.prepend(entry);
+    }
+
+    function highlightCurrentCell() {
+      document.querySelectorAll(".cell").forEach(c => c.classList.remove("current"));
+      const sel = `.cell[data-x="${current.x}"][data-y="${current.y}"]`;
+      const cell = document.querySelector(sel);
+      if (cell) cell.classList.add("current");
+    }
+
+    function updateTrainPosition() {
+      document.querySelectorAll(".cell .train").forEach(t => t.style.opacity = "0");
+      const sel = `.cell[data-x="${current.x}"][data-y="${current.y}"] .train`;
+      const train = document.querySelector(sel);
+      if (train) train.style.opacity = "1";
+      posEl.textContent = `(${current.x}, ${current.y})`;
+    }
+
+    function updateMasks() {
+      masksEl.textContent = masks;
+    }
+
+    function isValidStep(nx, ny) {
+      const dx = nx - current.x;
+      const dy = ny - current.y;
+      if (dx < 0 || dy < 0) return false; // no retroceder
+      const valid =
+        (dx === 1 && dy === 0) || // derecha
+        (dx === 0 && dy === 1) || // arriba
+        (dx === 1 && dy === 1);   // diagonal
+      return valid;
+    }
+
+    function moveTo(nx, ny) {
+      if (gameOver) return;
+      if (nx < 0 || nx >= GRID_SIZE || ny < 0 || ny >= GRID_SIZE) {
+        log("Esa coordenada está fuera del plano.");
+        return;
+      }
+      if (!isValidStep(nx, ny)) {
+        log("Movimiento no permitido. Solo puedes avanzar un paso derecha, arriba o diagonal.");
+        return;
+      }
+
+      current = { x: nx, y: ny };
+      updateTrainPosition();
+      highlightCurrentCell();
+
+      const key = coordsKey(nx, ny);
+
+      if (gasSet.has(key)) {
+        masks -= 1;
+        updateMasks();
+        log(`<strong>💀 Gas venenoso</strong> en (${nx}, ${ny}). Pierdes 1 máscara.`);
+        if (masks <= 0) {
+          log("Te has quedado sin máscaras. El túnel se llena de gas. <strong>GAME OVER</strong>", "lose");
+          gameOver = true;
+          disableInputs(true);
+          return;
+        }
+      } else if (safeSet.has(key)) {
+        if (masks < 3) {
+          masks += 1;
+          updateMasks();
+          log(`<strong>🔋 Estación segura</strong> en (${nx}, ${ny}). Recuperas 1 máscara.`);
+        } else {
+          log(`<strong>🔋 Estación segura</strong> en (${nx}, ${ny}). Tus máscaras ya están al máximo.`);
+        }
+      }
+
+      if (goal.x === nx && goal.y === ny) {
+        log("Has llegado a la meta. El tren se detiene y el gas deja de avanzar. <strong>¡MISIÓN COMPLETADA!</strong>", "win");
+        gameOver = true;
+        disableInputs(true);
+      }
+    }
+
+    function onCellClick(e) {
+      const cell = e.currentTarget;
+      const nx = parseInt(cell.dataset.x, 10);
+      const ny = parseInt(cell.dataset.y, 10);
+      moveTo(nx, ny);
+    }
+
+    function disableInputs(disabled) {
+      if (disabled) {
+        moveBtn.classList.add("disabled");
+        inputX.disabled = true;
+        inputY.disabled = true;
+      } else {
+        moveBtn.classList.remove("disabled");
+        inputX.disabled = false;
+        inputY.disabled = false;
+      }
+    }
+
+    moveBtn.addEventListener("click", () => {
+      const nx = parseInt(inputX.value, 10);
+      const ny = parseInt(inputY.value, 10);
+      if (Number.isNaN(nx) || Number.isNaN(ny)) {
+        log("Introduce valores numéricos para x e y.");
+        return;
+      }
+      moveTo(nx, ny);
+    });
+
+    resetBtn.addEventListener("click", () => {
+      current = { ...start };
+      masks = 3;
+      gameOver = false;
+      updateMasks();
+      updateTrainPosition();
+      highlightCurrentCell();
+      log("Partida reiniciada. El tren vuelve al punto (0,0).");
+      disableInputs(false);
+    });
+
+    // Atajos de teclado
+    inputX.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") inputY.focus();
+    });
+    inputY.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") moveBtn.click();
+    });
+
+    // Inicializar
+    createBoard();
+    updateMasks();
+    log("El tren está listo en (0,0). Decide la primera coordenada para avanzar.");
+  </script>
+</body>
+</html>
